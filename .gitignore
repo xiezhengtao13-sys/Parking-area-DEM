@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+*.egg
+.eggs/
+.ipynb_checkpoints/
+*.DS_Store
+.venv/
+venv/
+.env
+*.swp
+*.swo
+*~
