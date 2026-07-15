@@ -1,0 +1,1298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DEM Contour Tool</title>
+<script src="dem_contour_data.js"></script>
+<style>
+:root {
+  --bg: #f5f7f8;
+  --panel: #ffffff;
+  --text: #17212b;
+  --muted: #607080;
+  --line: #d8dee5;
+  --accent: #0f7a75;
+  --accent-2: #c27b18;
+  --danger: #b63b3b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  min-height: 100vh;
+}
+.workspace {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-width: 0;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+select, input {
+  height: 32px;
+  border: 1px solid #c9d1da;
+  border-radius: 4px;
+  padding: 0 8px;
+  background: white;
+  color: var(--text);
+}
+input[type="number"] { width: 92px; }
+button {
+  height: 32px;
+  border: 1px solid #b8c2cc;
+  border-radius: 4px;
+  background: white;
+  color: var(--text);
+  cursor: pointer;
+  padding: 0 10px;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+button.danger {
+  border-color: #d6a2a2;
+  color: var(--danger);
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.canvas-wrap {
+  min-height: 0;
+  padding: 14px;
+  overflow: auto;
+}
+canvas {
+  display: block;
+  max-width: 100%;
+  background: white;
+  border: 1px solid var(--line);
+  cursor: crosshair;
+}
+.status {
+  min-height: 38px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--line);
+  background: #fbfcfd;
+  color: var(--muted);
+  font-size: 13px;
+}
+.side {
+  border-left: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.side-head {
+  padding: 14px 14px 12px;
+  border-bottom: 1px solid var(--line);
+}
+h1 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.current {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.metric {
+  border: 1px solid #e0e5eb;
+  border-radius: 6px;
+  padding: 8px;
+  background: #fbfcfd;
+}
+.metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+.metric strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.results {
+  overflow: auto;
+  padding: 12px 14px 18px;
+}
+.table-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.table-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.result-table {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.result-table tbody tr[data-id] {
+  cursor: pointer;
+}
+.result-table tbody tr.selected {
+  background: #edf8f6;
+  outline: 2px solid rgba(15, 122, 117, 0.35);
+  outline-offset: -2px;
+}
+.result-table th,
+.result-table td {
+  border-bottom: 1px solid #e1e6ec;
+  padding: 7px 6px;
+  text-align: left;
+  vertical-align: top;
+}
+.result-table th {
+  color: var(--muted);
+  font-weight: 650;
+  background: #fbfcfd;
+  position: sticky;
+  top: 0;
+}
+.result-table td b {
+  font-size: 13px;
+  color: var(--text);
+}
+.empty-row {
+  color: var(--muted);
+}
+.band-cell {
+  line-height: 1.35;
+  min-width: 150px;
+}
+.band-cell span {
+  display: block;
+  color: var(--muted);
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+.swatch.green { background: #2f9e61; }
+.swatch.yellow { background: #d6a629; }
+.swatch.red { background: #d9433f; }
+.swatch.very-slight { background: #5aa469; }
+.swatch.low { background: #d6a629; }
+.swatch.medium { background: #d47c31; }
+.swatch.high { background: #d9433f; }
+.result {
+  border: 1px solid #dce2e8;
+  border-left: 4px solid var(--accent-2);
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: white;
+}
+.result-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.result-id {
+  font-weight: 700;
+  color: var(--text);
+}
+.result-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.result-grid b {
+  display: block;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  margin-top: 2px;
+}
+.badge {
+  display: inline-block;
+  color: #79510f;
+  background: #fff5df;
+  border: 1px solid #f0d49c;
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 11px;
+  margin-top: 8px;
+}
+@media (max-width: 900px) {
+  .app { grid-template-columns: 1fr; }
+  .side { border-left: 0; border-top: 1px solid var(--line); }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <main class="workspace">
+    <div class="toolbar">
+      <label>DEM <select id="demSelect"><option value="site_a">Site A — 13,849 m²</option>
+<option value="site_b">Site B — 1,109 m²</option>
+<option value="site_c">Site C — 3,475 m²</option>
+<option value="site_d">Site D — 705 m²</option>
+<option value="site_e">Site E — 4,020 m²</option>
+<option value="site_f">Site F — 5,575 m²</option></select></label>
+      <label>Specification <select id="specSelect"><option value="usa">USA 13/25 mm</option>
+<option value="japan" selected>Japan 20/40 mm</option>
+<option value="paverPci">PAVER/PCI Depression</option></select></label>
+      <label>Level m <input id="levelInput" type="number" step="0.01"></label>
+      <button id="recalcBtn">Recalculate</button>
+      <button id="clearOverlayBtn">Clear</button>
+      <button id="saveCsvBtn">Save CSV</button>
+      <button id="saveViewBtn">Save PNG</button>
+    </div>
+    <div class="canvas-wrap"><canvas id="demCanvas"></canvas></div>
+    <div class="status" id="status">Ready</div>
+  </main>
+  <aside class="side">
+    <div class="side-head"><h1>Contour Results</h1></div>
+    <div>
+      <div class="current">
+        <div class="metric"><span>DEM</span><strong id="currentDem">-</strong></div>
+        <div class="metric"><span>Elevation</span><strong id="currentLevel">-</strong></div>
+        <div class="metric"><span>Area</span><strong id="currentArea">-</strong></div>
+        <div class="metric"><span>Volume</span><strong id="currentVolume">-</strong></div>
+        <div class="metric"><span>Max Depth</span><strong id="currentDepth">-</strong></div>
+        <div class="metric"><span>Cells</span><strong id="currentCells">-</strong></div>
+      </div>
+      <div class="results" id="results"></div>
+    </div>
+  </aside>
+</div>
+<script>
+const dataRecords = window.DEM_CONTOUR_DATA || [];
+const palette = [[35,72,118],[34,139,141],[86,166,95],[211,190,95],[171,105,65],[235,232,214]];
+const canvas = document.getElementById('demCanvas');
+const ctx = canvas.getContext('2d');
+const demSelect = document.getElementById('demSelect');
+const specSelect = document.getElementById('specSelect');
+const statusEl = document.getElementById('status');
+const levelInput = document.getElementById('levelInput');
+const recalcBtn = document.getElementById('recalcBtn');
+const clearOverlayBtn = document.getElementById('clearOverlayBtn');
+const saveCsvBtn = document.getElementById('saveCsvBtn');
+const saveViewBtn = document.getElementById('saveViewBtn');
+const resultsEl = document.getElementById('results');
+const metrics = {
+  dem: document.getElementById('currentDem'),
+  level: document.getElementById('currentLevel'),
+  area: document.getElementById('currentArea'),
+  volume: document.getElementById('currentVolume'),
+  depth: document.getElementById('currentDepth'),
+  cells: document.getElementById('currentCells')
+};
+
+let active = null;
+let baseImage = null;
+let lastClick = null;
+let currentSelection = null;
+let hoverPreview = null;
+let hoverCellKey = '';
+let hoverTimer = null;
+let hoverPending = null;
+let resultsByDem = {};
+let selectedResultId = null;
+let regionCache = new Map();
+const decodedRecords = new Map();
+let visitMarks = null;
+let queueBuffer = null;
+let visitToken = 1;
+
+function fmt(value, digits=2) {
+  if (!Number.isFinite(value)) return '-';
+  return value.toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits});
+}
+
+const BAND_COLORS = {
+  green: [47, 158, 97],
+  yellow: [214, 166, 41],
+  red: [217, 67, 63],
+  verySlight: [90, 164, 105],
+  low: [214, 166, 41],
+  medium: [212, 124, 49],
+  high: [217, 67, 63]
+};
+
+const DEPTH_SPECIFICATIONS = {
+  usa: {
+    label: 'USA',
+    statusLabel: 'USA (13/25 mm)',
+    bands: thresholdBands(0.013, 0.025)
+  },
+  japan: {
+    label: 'Japan',
+    statusLabel: 'Japan (20/40 mm)',
+    bands: thresholdBands(0.020, 0.040)
+  },
+  paverPci: {
+    label: 'PAVER/PCI Depression',
+    statusLabel: 'PAVER/PCI Depression (<13 / 13-25 / 25-50 / >50 mm)',
+    bands: [
+      {
+        key: 'verySlight',
+        cssClass: 'very-slight',
+        csvPrefix: 'very_slight',
+        header: 'Very slight',
+        name: 'very slight depression (<13 mm)',
+        minM: 0,
+        maxM: 0.013,
+        maxExclusive: true,
+        color: BAND_COLORS.verySlight
+      },
+      {
+        key: 'low',
+        cssClass: 'low',
+        csvPrefix: 'low',
+        header: 'Low',
+        name: 'low-severity depression (13-25 mm)',
+        minM: 0.013,
+        maxM: 0.025,
+        color: BAND_COLORS.low
+      },
+      {
+        key: 'medium',
+        cssClass: 'medium',
+        csvPrefix: 'medium',
+        header: 'Medium',
+        name: 'medium-severity depression (25-50 mm)',
+        minM: 0.025,
+        maxM: 0.050,
+        color: BAND_COLORS.medium
+      },
+      {
+        key: 'high',
+        cssClass: 'high',
+        csvPrefix: 'high',
+        header: 'High',
+        name: 'high-severity depression (>50 mm)',
+        minM: 0.050,
+        maxM: Infinity,
+        color: BAND_COLORS.high
+      }
+    ]
+  }
+};
+let activeSpecificationKey = 'japan';
+let DEPTH_BANDS = buildDepthBands(activeSpecification());
+
+function activeSpecification() {
+  return DEPTH_SPECIFICATIONS[activeSpecificationKey];
+}
+
+function getActiveSpecKey() {
+  return activeSpecificationKey;
+}
+
+function depthMm(value) {
+  return Math.round(value * 1000);
+}
+
+function thresholdBands(lowM, highM) {
+  const lowMm = depthMm(lowM);
+  const highMm = depthMm(highM);
+  return [
+    {
+      key: 'green',
+      cssClass: 'green',
+      csvPrefix: 'green',
+      header: 'Green',
+      name: `Green <${lowMm} mm`,
+      minM: 0,
+      maxM: lowM,
+      maxExclusive: true,
+      color: BAND_COLORS.green
+    },
+    {
+      key: 'yellow',
+      cssClass: 'yellow',
+      csvPrefix: 'yellow',
+      header: 'Yellow',
+      name: `Yellow ${lowMm}-${highMm} mm`,
+      minM: lowM,
+      maxM: highM,
+      maxExclusive: true,
+      color: BAND_COLORS.yellow
+    },
+    {
+      key: 'red',
+      cssClass: 'red',
+      csvPrefix: 'red',
+      header: 'Red',
+      name: `Red >=${highMm} mm`,
+      minM: highM,
+      maxM: Infinity,
+      color: BAND_COLORS.red
+    }
+  ];
+}
+
+function buildDepthBands(specification) {
+  return Object.fromEntries(specification.bands.map(band => [band.key, band]));
+}
+
+function activeBands() {
+  return activeSpecification().bands;
+}
+
+function emptyBand() {
+  return {area: 0, volume: 0, maxDepth: 0, cells: 0};
+}
+
+function emptyBands(specification=activeSpecification()) {
+  return Object.fromEntries(specification.bands.map(band => [band.key, emptyBand()]));
+}
+
+function depthBandKey(depth) {
+  const bands = activeBands();
+  for (const band of bands) {
+    const aboveMin = depth >= band.minM;
+    const belowMax = band.maxExclusive ? depth < band.maxM : depth <= band.maxM;
+    if (aboveMin && belowMax) return band.key;
+  }
+  return bands[bands.length - 1].key;
+}
+
+function resetSelectionCanvases(selection) {
+  if (!selection) return;
+  delete selection._maskCanvas;
+  delete selection._previewCanvas;
+}
+
+function computeBandsForRecord(record, selection) {
+  const bands = emptyBands();
+  if (!record || !selection || !selection.mask) return bands;
+  const mask = selection.mask;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    const count = record.counts[i];
+    if (count === 0) continue;
+    const z = elevationAt(record, record.elev[i]);
+    const depth = Math.max(0, selection.level - z);
+    const cellArea = count * record.gridResM * record.gridResM;
+    const band = bands[depthBandKey(depth)];
+    band.cells += count;
+    band.area += cellArea;
+    band.volume += depth * cellArea;
+    band.maxDepth = Math.max(band.maxDepth, depth);
+  }
+  return bands;
+}
+
+function refreshSelectionBands(selection, record) {
+  if (!selection || !selection.mask || !record) return;
+  selection.bands = computeBandsForRecord(record, selection);
+  selection.specificationKey = activeSpecificationKey;
+  resetSelectionCanvases(selection);
+}
+
+function refreshResultBands(result) {
+  refreshSelectionBands(result, getDecodedRecord(result.demId));
+}
+
+function ensureResultBandsForCurrentSpecification(result) {
+  if (result && result.specificationKey !== activeSpecificationKey) refreshResultBands(result);
+}
+
+function setDepthSpecification(key, options={}) {
+  if (!DEPTH_SPECIFICATIONS[key]) return false;
+  activeSpecificationKey = key;
+  DEPTH_BANDS = buildDepthBands(activeSpecification());
+  if (specSelect) specSelect.value = key;
+  regionCache.clear();
+
+  for (const result of allSavedResults()) ensureResultBandsForCurrentSpecification(result);
+  if (hoverPreview) refreshSelectionBands(hoverPreview, active);
+  if (currentSelection && !Number.isFinite(currentSelection.id)) refreshSelectionBands(currentSelection, active);
+
+  renderResults();
+  if (active) {
+    if (currentSelection) drawSelection(currentSelection);
+    else drawCommittedSelections();
+  }
+  if (!options.quiet) {
+    const specification = activeSpecification();
+    statusEl.textContent = `Specification: ${specification.statusLabel || specification.label}.`;
+  }
+  return true;
+}
+
+function depthBandColor(depth, edge=false, preview=false) {
+  const base = DEPTH_BANDS[depthBandKey(depth)].color;
+  const factor = edge ? 1.22 : 1.0;
+  return [
+    Math.min(255, Math.round(base[0] * factor + (edge ? 18 : 0))),
+    Math.min(255, Math.round(base[1] * factor + (edge ? 18 : 0))),
+    Math.min(255, Math.round(base[2] * factor + (edge ? 18 : 0))),
+    edge ? 245 : (preview ? 104 : 132)
+  ];
+}
+
+function activeResults() {
+  if (!active) return [];
+  if (!resultsByDem[active.id]) resultsByDem[active.id] = [];
+  return resultsByDem[active.id];
+}
+
+function renumberActiveResults() {
+  activeResults().forEach((result, index) => {
+    result.id = index + 1;
+  });
+}
+
+function findActiveResult(id) {
+  return activeResults().find(result => result.id === id) || null;
+}
+
+function resetMetrics() {
+  metrics.dem.textContent = active ? active.name : '-';
+  metrics.level.textContent = '-';
+  metrics.area.textContent = '-';
+  metrics.volume.textContent = '-';
+  metrics.depth.textContent = '-';
+  metrics.cells.textContent = '-';
+}
+
+function cacheKey(x, y, level) {
+  return `${active.id}:${x}:${y}:${Math.round(level * 1000)}`;
+}
+
+function rememberRegion(key, selection) {
+  regionCache.set(key, selection);
+  if (regionCache.size > 18) {
+    const first = regionCache.keys().next().value;
+    regionCache.delete(first);
+  }
+}
+
+function ensureWorkBuffers(size) {
+  if (!visitMarks || visitMarks.length !== size) {
+    visitMarks = new Uint32Array(size);
+    queueBuffer = new Int32Array(size);
+    visitToken = 1;
+  } else if (visitToken >= 0xFFFFFFFE) {
+    visitMarks.fill(0);
+    visitToken = 1;
+  }
+  return visitToken++;
+}
+
+function decodeU16(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Uint16Array(bytes.buffer);
+}
+
+function getDecodedRecord(id) {
+  const raw = dataRecords.find(item => item.id === id) || (!id ? dataRecords[0] : null);
+  if (!raw) return null;
+  if (!decodedRecords.has(raw.id)) {
+    decodedRecords.set(raw.id, {
+      ...raw,
+      elev: decodeU16(raw.elevB64),
+      counts: decodeU16(raw.countB64)
+    });
+  }
+  return decodedRecords.get(raw.id);
+}
+
+function elevationAt(record, q) {
+  return record.zMin + (q / 65535) * (record.zMax - record.zMin);
+}
+
+function colorAt(t) {
+  t = Math.max(0, Math.min(1, t));
+  const scaled = t * (palette.length - 1);
+  const lo = Math.floor(scaled);
+  const hi = Math.min(palette.length - 1, lo + 1);
+  const f = scaled - lo;
+  return [
+    Math.round(palette[lo][0] * (1 - f) + palette[hi][0] * f),
+    Math.round(palette[lo][1] * (1 - f) + palette[hi][1] * f),
+    Math.round(palette[lo][2] * (1 - f) + palette[hi][2] * f)
+  ];
+}
+
+function drawText(text, x, y, align='left') {
+  ctx.save();
+  ctx.font = '12px Segoe UI, Arial, sans-serif';
+  ctx.fillStyle = '#17212b';
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+function drawScale(record) {
+  const x = record.width + 18;
+  const top = 12;
+  const h = record.height;
+  const w = 24;
+  const image = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) {
+    const t = 1 - y / Math.max(1, h - 1);
+    const c = colorAt(t);
+    for (let px = 0; px < w; px++) {
+      const idx = (y * w + px) * 4;
+      image.data[idx] = c[0];
+      image.data[idx + 1] = c[1];
+      image.data[idx + 2] = c[2];
+      image.data[idx + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, x, top);
+  ctx.strokeStyle = '#4a5562';
+  ctx.strokeRect(x + 0.5, top + 0.5, w, h);
+  for (const frac of [0, 0.25, 0.5, 0.75, 1]) {
+    const y = top + (1 - frac) * h;
+    const value = record.displayMin + frac * (record.displayMax - record.displayMin);
+    ctx.beginPath();
+    ctx.moveTo(x + w, y);
+    ctx.lineTo(x + w + 7, y);
+    ctx.stroke();
+    drawText(value.toFixed(Math.abs(value) >= 10 ? 1 : 2), x + w + 10, y);
+  }
+  drawText('m', x + w + 10, top + h + 10);
+}
+
+function buildBaseImage(record) {
+  const image = ctx.createImageData(record.width, record.height);
+  for (let i = 0; i < record.elev.length; i++) {
+    const out = i * 4;
+    if (record.counts[i] === 0) {
+      image.data[out] = 244;
+      image.data[out + 1] = 246;
+      image.data[out + 2] = 248;
+      image.data[out + 3] = 255;
+      continue;
+    }
+    const z = elevationAt(record, record.elev[i]);
+    const t = (z - record.displayMin) / Math.max(1e-9, record.displayMax - record.displayMin);
+    const c = colorAt(t);
+    image.data[out] = c[0];
+    image.data[out + 1] = c[1];
+    image.data[out + 2] = c[2];
+    image.data[out + 3] = 255;
+  }
+  return image;
+}
+
+function drawBase() {
+  if (!active) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.putImageData(baseImage, 0, 12);
+  ctx.strokeStyle = '#4a5562';
+  ctx.strokeRect(0.5, 12.5, active.width, active.height);
+  drawScale(active);
+}
+
+function buildSelectionCanvas(selection, options={}) {
+  const isPreview = options.preview === true;
+  const isCommitted = options.committed === true;
+  if (!selection || !selection.mask) return null;
+  const cacheName = isPreview ? '_previewCanvas' : '_maskCanvas';
+  if (selection[cacheName]) return selection[cacheName];
+  const overlay = ctx.createImageData(active.width, active.height);
+  const w = active.width;
+  const h = active.height;
+  const mask = selection.mask;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    const depth = Math.max(0, selection.level - elevationAt(active, active.elev[i]));
+    const x = i % w;
+    const y = (i / w) | 0;
+    const edge = x === 0 || y === 0 || x === w - 1 || y === h - 1 ||
+      !mask[i - 1] || !mask[i + 1] || !mask[i - w] || !mask[i + w];
+    const out = i * 4;
+    const color = depthBandColor(depth, edge, isPreview);
+    overlay.data[out] = color[0];
+    overlay.data[out + 1] = color[1];
+    overlay.data[out + 2] = color[2];
+    overlay.data[out + 3] = color[3];
+  }
+  const temp = document.createElement('canvas');
+  temp.width = active.width;
+  temp.height = active.height;
+  temp.getContext('2d').putImageData(overlay, 0, 0);
+  selection[cacheName] = temp;
+  return temp;
+}
+
+function paintSelectionMask(selection, options={}) {
+  const isPreview = options.preview === true;
+  const isCommitted = options.committed === true;
+  const marker = options.marker || (!isPreview && !isCommitted ? lastClick : null);
+  const temp = buildSelectionCanvas(selection, options);
+  if (!temp) return;
+  ctx.drawImage(temp, 0, 12);
+  if (marker) {
+    ctx.save();
+    ctx.strokeStyle = isPreview ? '#c27b18' : '#111827';
+    ctx.lineWidth = 2;
+    if (isPreview) ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.arc(marker.x + 0.5, marker.y + 12.5, 5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawCommittedSelections() {
+  drawBase();
+  for (const selection of activeResults()) {
+    paintSelectionMask(selection, {committed: true});
+  }
+}
+
+function drawSelection(selection, options={}) {
+  drawCommittedSelections();
+  if (selection) paintSelectionMask(selection, options);
+}
+
+function loadRecord(id) {
+  active = getDecodedRecord(id) || getDecodedRecord(dataRecords[0] && dataRecords[0].id);
+  if (!active) return;
+  canvas.width = active.width + 132;
+  canvas.height = active.height + 24;
+  baseImage = buildBaseImage(active);
+  lastClick = null;
+  currentSelection = null;
+  selectedResultId = null;
+  hoverPreview = null;
+  hoverCellKey = '';
+  levelInput.value = '';
+  activeResults().forEach(ensureResultBandsForCurrentSpecification);
+  resetMetrics();
+  drawCommittedSelections();
+  renderResults();
+  statusEl.textContent = `${active.name}: ${active.rows.toLocaleString()} x ${active.cols.toLocaleString()}, footprint ${fmt(active.footprintAreaM2)} m2`;
+}
+
+function nearestValid(x, y) {
+  const w = active.width;
+  const h = active.height;
+  if (x >= 0 && x < w && y >= 0 && y < h && active.counts[y * w + x] > 0) return {x, y};
+  for (let r = 1; r <= 10; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        if (active.counts[ny * w + nx] > 0) return {x: nx, y: ny};
+      }
+    }
+  }
+  return null;
+}
+
+function eventToDemPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  const x = Math.floor((event.clientX - rect.left) * (canvas.width / rect.width));
+  const y = Math.floor((event.clientY - rect.top) * (canvas.height / rect.height)) - 12;
+  if (!active || x < 0 || y < 0 || x >= active.width || y >= active.height) return null;
+  return {x, y};
+}
+
+function computeRegion(startX, startY, level) {
+  const w = active.width;
+  const h = active.height;
+  const n = w * h;
+  const start = startY * w + startX;
+  const startZ = elevationAt(active, active.elev[start]);
+  if (active.counts[start] === 0 || startZ > level) return null;
+
+  const token = ensureWorkBuffers(n);
+  let head = 0;
+  let tail = 0;
+  queueBuffer[tail++] = start;
+  visitMarks[start] = token;
+
+  let originalCells = 0;
+  let area = 0;
+  let volume = 0;
+  let zMin = Infinity;
+  let zMax = -Infinity;
+  let touchesEdge = false;
+  const bands = emptyBands();
+
+  while (head < tail) {
+    const idx = queueBuffer[head++];
+    const count = active.counts[idx];
+    if (count === 0) continue;
+    const z = elevationAt(active, active.elev[idx]);
+    if (z > level) continue;
+
+    const y = (idx / w) | 0;
+    const x = idx - y * w;
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) return null;
+
+    const cellArea = count * active.gridResM * active.gridResM;
+    const depth = Math.max(0, level - z);
+    const band = bands[depthBandKey(depth)];
+    originalCells += count;
+    area += cellArea;
+    volume += depth * cellArea;
+    band.cells += count;
+    band.area += cellArea;
+    band.volume += depth * cellArea;
+    band.maxDepth = Math.max(band.maxDepth, depth);
+    zMin = Math.min(zMin, z);
+    zMax = Math.max(zMax, z);
+
+    const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
+    if (x === 0) neighbors[0] = -1;
+    if (x === w - 1) neighbors[1] = -1;
+    if (y === 0) neighbors[2] = -1;
+    if (y === h - 1) neighbors[3] = -1;
+    for (const nb of neighbors) {
+      if (nb < 0 || visitMarks[nb] === token) continue;
+      visitMarks[nb] = token;
+      if (active.counts[nb] === 0) continue;
+      if (elevationAt(active, active.elev[nb]) <= level) queueBuffer[tail++] = nb;
+    }
+  }
+
+  if (originalCells === 0) return null;
+  const mask = new Uint8Array(n);
+  for (let i = 0; i < tail; i++) mask[queueBuffer[i]] = 1;
+  return {
+    dem: active.name,
+    demId: active.id,
+    specificationKey: activeSpecificationKey,
+    level,
+    clickX: startX,
+    clickY: startY,
+    area,
+    volume,
+    maxDepth: level - zMin,
+    zMin,
+    zMax,
+    originalCells,
+    previewCells: tail,
+    touchesEdge,
+    bands,
+    mask
+  };
+}
+
+function getRegionAt(x, y, level) {
+  const key = cacheKey(x, y, level);
+  if (regionCache.has(key)) return regionCache.get(key);
+  const selection = computeRegion(x, y, level);
+  rememberRegion(key, selection);
+  return selection;
+}
+
+function selectionStatus(selection, prefix) {
+  return selection.touchesEdge
+    ? `${prefix} contour reaches the DEM edge`
+    : `${prefix} contour is enclosed`;
+}
+
+function showSelection(selection) {
+  currentSelection = selection;
+  selectedResultId = Number.isFinite(selection.id) ? selection.id : null;
+  if (Number.isFinite(selection.clickX) && Number.isFinite(selection.clickY)) {
+    lastClick = {x: selection.clickX, y: selection.clickY};
+  }
+  levelInput.value = selection.level.toFixed(3);
+  metrics.dem.textContent = selection.dem;
+  metrics.level.textContent = `${fmt(selection.level, 3)} m`;
+  metrics.area.textContent = `${fmt(selection.area)} m2`;
+  metrics.volume.textContent = `${fmt(selection.volume, 3)} m3`;
+  metrics.depth.textContent = `${fmt(selection.maxDepth, 3)} m`;
+  metrics.cells.textContent = selection.originalCells.toLocaleString();
+  drawSelection(selection);
+  statusEl.textContent = selectionStatus(selection, 'Selected');
+}
+
+function addResult(selection) {
+  const result = {
+    id: activeResults().length + 1,
+    dem: selection.dem,
+    demId: active.id,
+    specificationKey: activeSpecificationKey,
+    level: selection.level,
+    clickX: selection.clickX,
+    clickY: selection.clickY,
+    area: selection.area,
+    volume: selection.volume,
+    maxDepth: selection.maxDepth,
+    zMin: selection.zMin,
+    zMax: selection.zMax,
+    originalCells: selection.originalCells,
+    touchesEdge: selection.touchesEdge,
+    bands: selection.bands,
+    mask: selection.mask
+  };
+  currentSelection = result;
+  selectedResultId = result.id;
+  activeResults().push(result);
+  renderResults();
+  drawCommittedSelections();
+}
+
+function bandHtml(result, bandSpec) {
+  const key = bandSpec.key;
+  const band = result.bands && result.bands[key] ? result.bands[key] : emptyBand();
+  return `
+    <div class="band-cell">
+      <span><span class="swatch ${bandSpec.cssClass || key}"></span>${bandSpec.name}</span>
+      <b>${fmt(band.area)} m2</b>
+      <span>V ${fmt(band.volume, 3)} m3</span>
+      <span>Dmax ${fmt(band.maxDepth * 1000, 1)} mm</span>
+      <span>${band.cells.toLocaleString()} cells</span>
+    </div>
+  `;
+}
+
+function renderResults() {
+  const rows = activeResults();
+  rows.forEach(ensureResultBandsForCurrentSpecification);
+  const bands = activeBands();
+  const bandHeaders = bands.map(band => `<th>${band.header}</th>`).join('');
+  const emptyColspan = 7 + bands.length;
+  const selected = rows.find(result => result.id === selectedResultId) || null;
+  if (!selected) selectedResultId = null;
+  const body = rows.length
+    ? rows.map(result => {
+      const bandCells = bands.map(band => `<td>${bandHtml(result, band)}</td>`).join('');
+      return `
+      <tr data-id="${result.id}" tabindex="0" aria-selected="${selectedResultId === result.id ? 'true' : 'false'}" class="${selectedResultId === result.id ? 'selected' : ''}">
+        <td><b>${result.id}</b></td>
+        <td>${fmt(result.level, 3)}</td>
+        <td>${fmt(result.area)}</td>
+        <td>${fmt(result.volume, 3)}</td>
+        <td>${fmt(result.maxDepth, 3)}</td>
+        ${bandCells}
+        <td>${result.originalCells.toLocaleString()}</td>
+        <td><button class="danger" data-delete="${result.id}">Delete</button></td>
+      </tr>
+    `;
+    }).join('')
+    : `<tr><td class="empty-row" colspan="${emptyColspan}">No saved regions for this DEM.</td></tr>`;
+  resultsEl.innerHTML = `
+    <div class="table-toolbar">
+      <div class="table-title">${active ? active.name : 'DEM'} regions (${activeSpecification().label} spec)</div>
+      <button class="danger" data-delete-selected ${selectedResultId === null ? 'disabled' : ''}>Delete selected</button>
+    </div>
+    <table class="result-table">
+      <thead><tr><th>ID</th><th>Level m</th><th>Total area m2</th><th>Total volume m3</th><th>Total max depth m</th>${bandHeaders}<th>Cells</th><th></th></tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+  `;
+}
+
+function selectSavedResult(id) {
+  const result = findActiveResult(id);
+  if (!result) return;
+  showSelection(result);
+  renderResults();
+  statusEl.textContent = `Selected region ${result.id}.`;
+}
+
+function clearSelectedResult(options={}) {
+  const clearClick = options.clearClick !== false;
+  currentSelection = null;
+  selectedResultId = null;
+  if (clearClick) {
+    lastClick = null;
+    levelInput.value = '';
+  }
+  resetMetrics();
+}
+
+function deleteSavedResult(id) {
+  const rows = activeResults();
+  const index = rows.findIndex(result => result.id === id);
+  if (index === -1) return;
+
+  const deleted = rows[index];
+  const selectedRef = currentSelection && currentSelection.demId === active.id ? currentSelection : null;
+  rows.splice(index, 1);
+  renumberActiveResults();
+
+  if (selectedRef && selectedRef !== deleted) {
+    selectedResultId = selectedRef.id;
+  } else {
+    clearSelectedResult({clearClick: selectedRef !== deleted});
+  }
+
+  renderResults();
+  if (currentSelection) {
+    drawSelection(currentSelection);
+  } else {
+    drawCommittedSelections();
+  }
+  statusEl.textContent = `Deleted region ${id}; IDs recalculated.`;
+}
+
+function clearHoverPreview() {
+  hoverPreview = null;
+  hoverCellKey = '';
+  if (currentSelection) {
+    drawCommittedSelections();
+    statusEl.textContent = selectionStatus(currentSelection, 'Selected');
+  } else {
+    drawCommittedSelections();
+    statusEl.textContent = 'Ready';
+  }
+}
+
+function updateHoverPreview(point) {
+  if (!active || !point) return;
+  const cell = nearestValid(point.x, point.y);
+  if (!cell) {
+    clearHoverPreview();
+    return;
+  }
+  const idx = cell.y * active.width + cell.x;
+  const level = elevationAt(active, active.elev[idx]);
+  const key = `${active.id}:${cell.x}:${cell.y}:${active.elev[idx]}`;
+  if (key === hoverCellKey) return;
+  hoverCellKey = key;
+  const selection = getRegionAt(cell.x, cell.y, level);
+  if (!selection) {
+    hoverPreview = null;
+    drawCommittedSelections();
+    statusEl.textContent = `No closed contour at level ${fmt(level, 3)} m for this point.`;
+    return;
+  }
+  hoverPreview = selection;
+  drawSelection(selection, {preview: true, marker: cell});
+  statusEl.textContent = `Preview: level ${fmt(level, 3)} m, area ${fmt(selection.area)} m2, volume ${fmt(selection.volume, 3)} m3, max depth ${fmt(selection.maxDepth, 3)} m. Click to save.`;
+}
+
+canvas.addEventListener('mousemove', event => {
+  hoverPending = eventToDemPoint(event);
+  if (!hoverPending) {
+    clearHoverPreview();
+    return;
+  }
+  if (hoverTimer !== null) return;
+  hoverTimer = window.setTimeout(() => {
+    hoverTimer = null;
+    updateHoverPreview(hoverPending);
+  }, 140);
+});
+
+canvas.addEventListener('mouseleave', () => {
+  hoverPending = null;
+  if (hoverTimer !== null) {
+    window.clearTimeout(hoverTimer);
+    hoverTimer = null;
+  }
+  clearHoverPreview();
+});
+
+canvas.addEventListener('click', event => {
+  if (!active) return;
+  const point = eventToDemPoint(event);
+  if (!point) return;
+  const cell = nearestValid(point.x, point.y);
+  if (!cell) {
+    statusEl.textContent = 'No valid DEM cell nearby';
+    return;
+  }
+  lastClick = cell;
+  const idx = cell.y * active.width + cell.x;
+  const level = elevationAt(active, active.elev[idx]);
+  levelInput.value = level.toFixed(3);
+  const selection = hoverPreview && hoverPreview.clickX === cell.x && hoverPreview.clickY === cell.y
+    ? hoverPreview
+    : getRegionAt(cell.x, cell.y, level);
+  if (!selection) {
+    statusEl.textContent = `No closed contour at level ${fmt(level, 3)} m for this point.`;
+    return;
+  }
+  hoverPreview = null;
+  hoverCellKey = '';
+  showSelection(selection);
+  addResult(selection);
+});
+
+recalcBtn.addEventListener('click', () => {
+  if (!active || !lastClick) return;
+  const level = Number(levelInput.value);
+  if (!Number.isFinite(level)) return;
+  const selection = getRegionAt(lastClick.x, lastClick.y, level);
+  if (!selection) {
+    statusEl.textContent = 'No closed contour at this level';
+    return;
+  }
+  showSelection(selection);
+  addResult(selection);
+});
+
+clearOverlayBtn.addEventListener('click', () => {
+  clearSelectedResult();
+  hoverPreview = null;
+  hoverCellKey = '';
+  renderResults();
+  drawCommittedSelections();
+  statusEl.textContent = 'Ready';
+});
+
+resultsEl.addEventListener('click', event => {
+  if (!active) return;
+  const deleteSelectedButton = event.target.closest('button[data-delete-selected]');
+  if (deleteSelectedButton) {
+    if (selectedResultId !== null) deleteSavedResult(selectedResultId);
+    return;
+  }
+
+  const deleteButton = event.target.closest('button[data-delete]');
+  if (deleteButton) {
+    deleteSavedResult(Number(deleteButton.getAttribute('data-delete')));
+    return;
+  }
+
+  const row = event.target.closest('tr[data-id]');
+  if (row) selectSavedResult(Number(row.getAttribute('data-id')));
+});
+
+resultsEl.addEventListener('keydown', event => {
+  const row = event.target.closest('tr[data-id]');
+  if (row && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault();
+    selectSavedResult(Number(row.getAttribute('data-id')));
+    return;
+  }
+  if ((event.key === 'Delete' || event.key === 'Backspace') && selectedResultId !== null) {
+    event.preventDefault();
+    deleteSavedResult(selectedResultId);
+  }
+});
+
+function allSavedResults() {
+  return Object.values(resultsByDem).flat();
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+
+function saveCsv() {
+  const rows = allSavedResults();
+  if (!rows.length) {
+    statusEl.textContent = 'No saved regions to export';
+    return;
+  }
+  rows.forEach(ensureResultBandsForCurrentSpecification);
+  const bands = activeBands();
+  const bandHeader = bands.flatMap(band => {
+    const prefix = band.csvPrefix || band.key;
+    return [
+      `${prefix}_area_m2`,
+      `${prefix}_volume_m3`,
+      `${prefix}_max_depth_m`,
+      `${prefix}_cells`
+    ];
+  });
+  const header = [
+    'id','dem','level_m','area_m2','volume_m3','max_depth_m','min_elevation_m','max_elevation_m','cells','specification',
+    ...bandHeader
+  ];
+  const csvRows = [header.join(',')];
+  for (const result of rows) {
+    const bandValues = bands.flatMap(bandSpec => {
+      const band = result.bands && result.bands[bandSpec.key] ? result.bands[bandSpec.key] : emptyBand();
+      return [
+        band.area.toFixed(6),
+        band.volume.toFixed(6),
+        band.maxDepth.toFixed(6),
+        band.cells
+      ];
+    });
+    const values = [
+      result.id,
+      result.dem,
+      result.level.toFixed(6),
+      result.area.toFixed(6),
+      result.volume.toFixed(6),
+      result.maxDepth.toFixed(6),
+      result.zMin.toFixed(6),
+      result.zMax.toFixed(6),
+      result.originalCells,
+      (DEPTH_SPECIFICATIONS[result.specificationKey] || activeSpecification()).label,
+      ...bandValues
+    ];
+    csvRows.push(values.map(value => `"${String(value).replace(/"/g, '""')}"`).join(','));
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+  downloadBlob(new Blob([csvRows.join('\n')], {type: 'text/csv'}), `dem_contour_results_${stamp}.csv`);
+  statusEl.textContent = `Saved ${rows.length} result rows to CSV`;
+}
+
+function saveViewPng() {
+  if (!active) return;
+  drawCommittedSelections();
+  canvas.toBlob(blob => {
+    if (!blob) {
+      statusEl.textContent = 'Could not save PNG';
+      return;
+    }
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    downloadBlob(blob, `${active.name}_contour_masks_${stamp}.png`);
+    statusEl.textContent = `Saved visible masks for ${active.name} as PNG`;
+  }, 'image/png');
+}
+
+saveCsvBtn.addEventListener('click', saveCsv);
+saveViewBtn.addEventListener('click', saveViewPng);
+
+specSelect.addEventListener('change', () => setDepthSpecification(specSelect.value));
+demSelect.addEventListener('change', () => loadRecord(demSelect.value));
+
+if (dataRecords.length) loadRecord(dataRecords[0].id);
+</script>
+</body>
+</html>

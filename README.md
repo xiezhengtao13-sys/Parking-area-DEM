@@ -277,7 +277,7 @@ Parking-area-DEM/
 ├── LICENSE
 ├── pyproject.toml                      # Package metadata and build config
 ├── requirements.txt                    # Pip dependencies
-├── dem_subsidence/                     # Main package
+├── dem_subsidence/                     # Main Python package
 │   ├── __init__.py                     # Public API
 │   ├── algorithms/
 │   │   ├── __init__.py
@@ -287,11 +287,48 @@ Parking-area-DEM/
 │   │   └── quadratic_fit.py            # Local quadratic-fit residual
 │   ├── dem_utils.py                    # DEM loading/preprocessing
 │   └── metrics.py                      # IoU, comparison runner
+├── dem_contour_tool/                   # Human-in-the-loop DEM inspection tool
+│   ├── dem_contour_tool.html           # Interactive web application
+│   ├── dem_contour_data.js             # Anonymised DEM data (6 sites, ~33 MB)
+│   └── README.md
+├── data/                               # DEM source files (text grids)
+│   └── README.md
 ├── tests/
-│   └── test_algorithms.py              # Unit tests
+│   └── test_algorithms.py              # Unit tests (17)
 └── examples/
     └── demo.ipynb                      # Interactive demo
 ```
+
+---
+
+## DEM Contour Tool — Human-in-the-Loop Reference
+
+The `dem_contour_tool/` directory contains a self-contained interactive web application
+for manual DEM inspection and depression delineation. It was used to produce the
+human-in-the-loop (HITL) reference masks against which all algorithms are benchmarked.
+
+**To use:**
+
+```bash
+cd dem_contour_tool
+python3 -m http.server 8765
+# Open http://localhost:8765/dem_contour_tool.html
+```
+
+The tool loads six anonymised DEM sites (site_a through site_f) with real
+UAV-photogrammetry-derived elevation data at 0.01 m resolution. The analyst
+visually identifies closed depressions on a colour-mapped DEM, draws contours,
+and exports per-depression area, volume, and depth statistics.
+
+**Features:**
+- Interactive DEM display with 6-colour elevation palette
+- Contour drawing and editing tools
+- Three depth-severity standards: USA 13/25 mm, Japan 20/40 mm, PAVER/PCI
+- Per-depression CSV export with area, volume, max depth, severity bands
+- Works offline — all data is embedded in `dem_contour_data.js`
+
+The six DEM sites are anonymised (original site identifiers replaced with
+site_a–site_f). See `dem_contour_tool/README.md` for site statistics.
 
 ---
 
