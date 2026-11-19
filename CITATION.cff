@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the associated paper in Automation in Construction."
+title: "Parking-area-DEM: DEM Subsidence Detection Algorithms"
+type: software
+license: MIT
+repository-code: "https://github.com/xiezhengtao13-sys/Parking-area-DEM"
+authors:
+  - family-names: Xie
+    given-names: Zhengtao
+    orcid: "https://orcid.org/0009-0001-1446-2308"
+preferred-citation:
+  type: article
+  title: "Staged human-in-the-loop UAV–SfM pipeline for delineating ponding-prone subsidence depressions on parking-lot pavements"
+  authors:
+    - family-names: Xie
+      given-names: Zhengtao
+      orcid: "https://orcid.org/0009-0001-1446-2308"
+    - family-names: Liu
+      given-names: Zhentao
+      orcid: "https://orcid.org/0009-0001-9686-4633"
+    - family-names: Liu
+      given-names: Jiaming
+      orcid: "https://orcid.org/0009-0006-4273-2105"
+    - family-names: Xue
+      given-names: Kai
+      orcid: "https://orcid.org/0000-0003-0823-2167"
+    - family-names: Gu
+      given-names: Shan
+    - family-names: Dang
+      given-names: Ji
+      orcid: "https://orcid.org/0000-0003-0769-0334"
+  journal: "Automation in Construction"
+  volume: 193
+  pages: "107353"
+  year: 2027
+  month: 1
+  issn: "0926-5805"
+  doi: "10.1016/j.autcon.2026.107353"
+  url: "https://doi.org/10.1016/j.autcon.2026.107353"

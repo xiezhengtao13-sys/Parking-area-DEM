@@ -1,7 +1,12 @@
 # Parking-area-DEM — DEM Subsidence Detection Algorithms
 
+[![Paper](https://img.shields.io/badge/Automation%20in%20Construction-Vol.%20193-red.svg)](https://doi.org/10.1016/j.autcon.2026.107353)
+[![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.autcon.2026.107353-orange.svg)](https://doi.org/10.1016/j.autcon.2026.107353)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+> **Published Paper (Open Access):** Zhengtao Xie, Zhentao Liu, Jiaming Liu, Kai Xue, Shan Gu, and Ji Dang, *"Staged human-in-the-loop UAV–SfM pipeline for delineating ponding-prone subsidence depressions on parking-lot pavements"*, **Automation in Construction**, Vol. 193, Part 2, 107353 (January 2027).  
+> **DOI:** [10.1016/j.autcon.2026.107353](https://doi.org/10.1016/j.autcon.2026.107353) | **ScienceDirect:** [Full Text](https://www.sciencedirect.com/science/article/pii/S0926580526005947)
 
 **Label-free quantification of weak-texture pavement subsidence from UAV-photogrammetry-derived DEMs.**
 
@@ -344,16 +349,23 @@ python -m pytest tests/ -v
 
 ## Citation
 
-If you use this package in your research, please cite the corresponding paper:
+If you use this package in your research, please cite our paper in *Automation in Construction*:
+
+> Xie, Z., Liu, Z., Liu, J., Xue, K., Gu, S., & Dang, J. (2027). Staged human-in-the-loop UAV–SfM pipeline for delineating ponding-prone subsidence depressions on parking-lot pavements. *Automation in Construction*, 193, 107353. https://doi.org/10.1016/j.autcon.2026.107353
 
 ```bibtex
-@article{xie2026subsidence,
-  title   = {Label-free quantification of weak-texture parking-lot subsidence
-             from UAV photogrammetry using point-cloud segmentation and
-             Priority-Flood water-filling},
-  author  = {Xie, Zhengtao},
-  journal = {preprint},
-  year    = {2026}
+@article{xie2027staged,
+  title   = {Staged human-in-the-loop UAV--SfM pipeline for delineating
+             ponding-prone subsidence depressions on parking-lot pavements},
+  author  = {Xie, Zhengtao and Liu, Zhentao and Liu, Jiaming and
+             Xue, Kai and Gu, Shan and Dang, Ji},
+  journal = {Automation in Construction},
+  volume  = {193},
+  pages   = {107353},
+  year    = {2027},
+  issn    = {0926-5805},
+  doi     = {10.1016/j.autcon.2026.107353},
+  url     = {https://doi.org/10.1016/j.autcon.2026.107353}
 }
 ```
 
