@@ -14,20 +14,23 @@ python3 -m http.server 8765
 
 ## Included DEM Data
 
-Six anonymised DEM sites from UAV photogrammetry surveys (paved parking areas):
+Display grids of the anonymised DEMs, each resampled to about 1,200 pixels on its long
+side (each pixel stores the mean elevation and the number of 0.01 m cells it covers):
 
-| Site | Rows × Cols | Footprint (m²) | Grid (m) |
-|------|-------------|:---------:|:--------:|
-| Site A | 24 564 × 12 778 | 13 849 | 0.01 |
-| Site B | 4 701 × 5 900 | 1 109 | 0.01 |
-| Site C | 12 061 × 8 574 | 3 475 | 0.01 |
-| Site D | 4 507 × 3 108 | 705 | 0.01 |
-| Site E | 13 967 × 12 890 | 4 020 | 0.01 |
-| Site F | 10 014 × 7 781 | 5 575 | 0.01 |
+| Site | Full DEM (rows × cols) | Valid area (m²) | Source grid (m) | Role |
+|------|-------------|:---------:|:--------:|------|
+| Site A | 4 701 × 5 900 | 1 109 | 0.01 | Paper Site A |
+| Site B | 12 061 × 8 574 | 3 475 | 0.01 | Paper Site B |
+| Site C | 4 507 × 3 108 | 705 | 0.01 | Paper Site C |
+| Extra 1 | 24 564 × 12 778 | 13 849 | 0.01 | Additional scene, segmentation training only |
+| Extra 2 | 10 014 × 7 781 | 5 575 | 0.01 | Additional scene, segmentation training only |
 
-All data is embedded in `dem_contour_data.js`. The original site identifiers
-have been replaced with generic labels (site_a–site_f). No geographic
-coordinates, place names, or acquisition metadata are included.
+Site letters A–C follow the paper. The full-resolution DEMs of Sites A–C are in the
+[`dem-data-v1` release](https://github.com/xiezhengtao13-sys/Parking-area-DEM/releases/tag/dem-data-v1).
+
+All display data is embedded in `dem_contour_data.js`. The original site identifiers
+have been replaced with generic labels. No geographic coordinates, place names, or
+acquisition metadata are included.
 
 ## How to Use
 

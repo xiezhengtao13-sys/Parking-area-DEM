@@ -1,0 +1,50 @@
+{
+  "dataset": {
+    "name": "parking_area_binary_natural",
+    "processed_dir": "data/processed/parking_area_binary_vox10_natural_allblocks",
+    "feature_fields": [
+      "rgb",
+      "nx",
+      "ny",
+      "nz"
+    ],
+    "class_labels": [
+      "background",
+      "parking_area"
+    ],
+    "class_names": {
+      "background": "background",
+      "parking_area": "parking_area"
+    },
+    "sample_points": 4096,
+    "seed": 42
+  },
+  "model": {
+    "name": "point_transformer_lite",
+    "k": 16,
+    "dropout": 0.15
+  },
+  "training": {
+    "run_dir": "runs/parking_area_point_transformer_lite_natural_allblocks_bs16_ep140_retrain20260916",
+    "epochs": 140,
+    "batch_size": 16,
+    "num_workers": 0,
+    "learning_rate": 0.001,
+    "min_learning_rate": 5e-06,
+    "weight_decay": 0.0001,
+    "dropout": 0.15,
+    "augment": true,
+    "class_weights": "none",
+    "amp": true,
+    "device": "cuda",
+    "seed": 42,
+    "deterministic": false,
+    "seed_everything": 42
+  },
+  "inference": {
+    "batch_size": 8,
+    "max_ply_points": 1000000,
+    "device": "cuda"
+  },
+  "_note": "Seed-42 run of this configuration (seed_everything = 42), reported in Tables 9 and 10 of the paper. Seeds 7, 123 and 2024 are produced from the matching base config by scripts/multiseed_parking.py."
+}

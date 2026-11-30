@@ -51,13 +51,13 @@ class TestPriorityFlood:
         )
         dem = dem.astype(np.float32)
         pf = PriorityFlood(cell_x=0.05, cell_y=0.05)
-        result = pf.run(dem, scenario="storm", min_area_m2=1.0, edge_buffer_m=0.0)
+        result = pf.run(dem, scenario="inclusive", min_area_m2=1.0)
         assert result.total_area_m2 > 0, "Should detect the bowl"
         assert result.n_zones >= 1, "Should find at least one zone"
         assert result.total_volume_l > 0, "Should have positive volume"
 
-    def test_storm_vs_light(self):
-        """Storm should detect more area than Light."""
+    def test_inclusive_vs_selective(self):
+        """The inclusive setting should report at least the selective area."""
         rows, cols = 200, 200
         yy, xx = np.mgrid[:rows, :cols]
         dem = np.zeros((rows, cols), dtype=np.float32)
@@ -66,9 +66,9 @@ class TestPriorityFlood:
         )
         dem = dem.astype(np.float32)
         pf = PriorityFlood(cell_x=0.05, cell_y=0.05)
-        storm = pf.run(dem, scenario="storm", edge_buffer_m=0.0)
-        light = pf.run(dem, scenario="light", edge_buffer_m=0.0)
-        assert storm.total_area_m2 >= light.total_area_m2
+        inclusive = pf.run(dem, scenario="inclusive")
+        selective = pf.run(dem, scenario="selective")
+        assert inclusive.total_area_m2 >= selective.total_area_m2
 
     def test_depth_band_summary(self):
         rows, cols = 200, 200
@@ -79,7 +79,7 @@ class TestPriorityFlood:
         )
         dem = dem.astype(np.float32)
         pf = PriorityFlood(cell_x=0.05, cell_y=0.05)
-        result = pf.run(dem, scenario="storm", edge_buffer_m=0.0)
+        result = pf.run(dem, scenario="inclusive")
         bands = pf.depth_band_summary(result)
         assert "shallow" in bands
         assert "moderate" in bands
@@ -207,7 +207,7 @@ class TestMetrics:
     def test_compare_all_methods(self):
         dem, valid, meta = sample_dem(rows=150, cols=200, depression_depth=0.08)
         pf = PriorityFlood(cell_x=meta["cell_x"], cell_y=meta["cell_y"])
-        ref = pf.run(dem, valid, scenario="storm")
+        ref = pf.run(dem, valid, scenario="inclusive")
 
         # If no depressions detected, skip
         if ref.n_zones == 0:
@@ -221,15 +221,15 @@ class TestMetrics:
             quadratic_fit_kwargs={"threshold_mm": 5, "min_coverage": 0.2},
         )
         assert len(results) == 7
-        pf_storm = next(r for r in results if r.method == "priority_flood_storm")
-        assert pf_storm.area_iou >= 0.99
+        pf_inc = next(r for r in results if r.method == "priority_flood_inclusive")
+        assert pf_inc.area_iou >= 0.99
 
     def test_comparison_summary(self):
         from dem_subsidence.metrics import comparison_summary
 
         dem, valid, meta = sample_dem(rows=150, cols=200, depression_depth=0.08)
         pf = PriorityFlood(cell_x=meta["cell_x"], cell_y=meta["cell_y"])
-        ref = pf.run(dem, valid, scenario="storm", edge_buffer_m=0.0)
+        ref = pf.run(dem, valid, scenario="inclusive")
         results = compare_all_methods(
             dem, ref.mask, valid,
             cell_x=meta["cell_x"], cell_y=meta["cell_y"],

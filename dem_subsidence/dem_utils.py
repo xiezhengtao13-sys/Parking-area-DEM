@@ -63,8 +63,9 @@ def load_dem_from_geotiff(
 
     with rasterio.open(str(path)) as src:
         dem = src.read(1).astype(np.float32)
-        valid_mask = np.isfinite(dem) & (dem > src.nodata if src.nodata is not None
-                                          else True)
+        valid_mask = np.isfinite(dem)
+        if src.nodata is not None and np.isfinite(src.nodata):
+            valid_mask &= dem != np.float32(src.nodata)
         dem[~valid_mask] = np.nan
         xres, yres = src.res
         meta = {
@@ -118,6 +119,27 @@ def load_dem_from_array(
         "height": data.shape[0],
     }
     return dem, valid_mask, meta
+
+
+def downsample_block_mean(dem: np.ndarray, factor: int) -> np.ndarray:
+    """Block-average a DEM by ``factor`` x ``factor``.
+
+    Each output cell is the mean of the valid (finite) cells of its block; a block
+    without any valid cell is NaN. Trailing rows and columns that do not fill a whole
+    block are dropped. With a 0.01 m input and ``factor=2`` this gives a 0.02 m grid.
+    """
+    f = int(factor)
+    if f <= 1:
+        return np.asarray(dem, dtype=np.float32).copy()
+    dem = np.asarray(dem, dtype=np.float32)
+    rows, cols = (dem.shape[0] // f) * f, (dem.shape[1] // f) * f
+    blk = dem[:rows, :cols].reshape(rows // f, f, cols // f, f)
+    valid = np.isfinite(blk)
+    count = valid.sum(axis=(1, 3))
+    total = np.where(valid, blk, 0.0).sum(axis=(1, 3), dtype=np.float32)
+    out = np.full(count.shape, np.nan, dtype=np.float32)
+    np.divide(total, count, out=out, where=count > 0)
+    return out
 
 
 def load_dem_from_text(
