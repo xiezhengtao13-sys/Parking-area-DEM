@@ -10,9 +10,9 @@
 
 **Label-free quantification of weak-texture pavement subsidence from UAV-photogrammetry-derived DEMs.**
 
-This package implements a family of algorithms that convert a Digital Elevation Model (DEM) into **engineering-actionable maintenance numbers** — per-depression area, water volume, depth, and centroid — without requiring labelled training data for the quantification stage.
+This package implements a family of algorithms that convert a Digital Elevation Model (DEM) into per-depression quantities — area, water volume, depth and centroid — for locating and ranking depressions, without requiring labelled training data for the quantification stage. Depth and volume are relative estimates; using them as repair quantities requires on-site calibration.
 
-The core insight: subsidence on uniform pavement is a **geometry problem**, not an image problem. You cannot see a 3-cm-deep depression on uniformly-grey asphalt in a photograph, but you can extract it precisely from a 0.01 m DEM by asking: *if it rained, where would the water pond?*
+The core insight: subsidence on uniform pavement is a **geometry problem**, not an image problem. You cannot see a 3-cm-deep depression on uniformly-grey asphalt in a photograph, but it can be delineated from a 0.01 m DEM by asking: *if it rained, where would the water pond?*
 
 ---
 
@@ -28,7 +28,7 @@ The core insight: subsidence on uniform pavement is a **geometry problem**, not 
 The Priority-Flood method is the only one that directly answers the engineering questions:
 
 - *Where* will water accumulate? → centroid coordinates
-- *How much* water? → volume in litres
+- *How much* water? → volume in litres (relative estimate)
 - *How deep*? → max and mean depth
 - *Which basins first*? → volume-ranked zone IDs
 
@@ -57,9 +57,9 @@ from dem_subsidence import PriorityFlood, load_dem_from_array
 # Create or load a DEM (2D numpy array in metres)
 dem = np.random.randn(200, 300).astype(np.float32) * 0.005  # example
 
-# Priority-Flood water-filling
+# Priority-Flood depression filling, inclusive reporting setting of the paper
 pf = PriorityFlood(cell_x=0.01, cell_y=0.01)
-result = pf.run(dem, scenario="storm")
+result = pf.run(dem, scenario="inclusive")
 
 print(f"Detected {result.n_zones} ponding zones")
 print(f"Total ponded area: {result.total_area_m2:.2f} m²")
@@ -87,7 +87,7 @@ dem, valid, meta = sample_dem(rows=200, cols=300, depression_depth=0.05)
 
 # Run Priority-Flood to get a reference mask
 pf = PriorityFlood(cell_x=meta["cell_x"], cell_y=meta["cell_y"])
-ref = pf.run(dem, valid, scenario="storm")
+ref = pf.run(dem, valid, scenario="inclusive")
 
 # Compare all algorithms
 results = compare_all_methods(
@@ -106,12 +106,14 @@ print(comparison_summary(results))
 - Python ≥ 3.9
 - numpy ≥ 1.24
 - scipy ≥ 1.10
-- **Optional**: rasterio ≥ 1.3 (for GeoTIFF loading), matplotlib ≥ 3.7 (for visualisation)
+- **Optional**: scikit-image ≥ 0.21 (fast depression filling for full-size DEMs), rasterio ≥ 1.3 (GeoTIFF loading), matplotlib ≥ 3.7 (visualisation)
 
-### From PyPI
+### From GitHub
+
+The package is not published on PyPI; install it from this repository:
 
 ```bash
-pip install dem-subsidence
+pip install "dem-subsidence[all] @ git+https://github.com/xiezhengtao13-sys/Parking-area-DEM.git"
 ```
 
 ### From source
@@ -129,8 +131,8 @@ pip install -e ".[all]"     # with all optional dependencies
 ```bash
 conda create -n dem-subsidence python=3.11
 conda activate dem-subsidence
-conda install numpy scipy rasterio -c conda-forge
-pip install dem-subsidence
+conda install numpy scipy scikit-image rasterio -c conda-forge
+pip install "git+https://github.com/xiezhengtao13-sys/Parking-area-DEM.git"
 ```
 
 ---
@@ -145,18 +147,28 @@ $$h(i, j) = \max(z_{\text{fill}}(i,j) - z(i,j), 0)$$
 
 where z_fill is the depression-filled DEM produced by the Priority-Flood algorithm (Barnes et al., 2014).
 
-**Two reporting scenarios:**
+**Two-parameter reporting layer (Section 2.6 of the paper):**
 
-| Scenario | Min depth | Merge radius | Purpose |
-|----------|:---------:|:------------:|---------|
-| `storm` | 3 mm | 0.40 m | Heavy-rain ponding, matches manual interpretation |
-| `light` | 15 mm | 0 m | Recession/sensitivity, isolates deeper persistent basins |
+| Preset | h_min | r_merge | Purpose |
+|--------|:-----:|:-------:|---------|
+| `inclusive` (default) | 6 mm | 0.40 m | Shallowest responses the survey's own repeatability supports; neighbouring responses grouped |
+| `selective` | 15 mm | 0 m | Deeper responses only, each reported separately |
+| `storm`, `light` | 3 mm / 15 mm | 0.40 m / 0 m | Presets of the originally submitted manuscript, kept for compatibility |
 
-**Post-processing:**
-1. Edge-drain correction: remove depressions touching the DEM boundary (water would drain off).
-2. 8-neighbour connected-component labelling.
-3. Per-zone statistics: area (m²), volume (L), max/mean depth (m), centroid.
-4. Volume-ranked zone IDs.
+**Reporting sequence:**
+1. Set cells with h < h_min to zero and drop regions smaller than a_min = 0.1 m².
+2. Drain large pools banked in a long thin strip along the outer lot boundary
+   (area ≥ 15 m², outer-edge contact ≥ 8 m, length/width ≥ 3).
+3. Group regions within r_merge by a morphological closing restricted to the lot; bridge
+   cells carry a 4 mm film (or h_min if larger); groups smaller than a_min are dropped.
+4. Per-region statistics (8-neighbour labelling): area (m²), volume (L), max/mean depth, centroid.
+
+The raster border is an outlet. By default (`nodata="published"`) NoData connected to the
+raster border drains the lot edge and an enclosed NoData hole fills like any pit, which is how
+the paper's figures were computed; `nodata="barrier"` and `nodata="outlet"` are available for
+other assumptions. A coarser grid is obtained with `downsample_block_mean(dem, factor)`;
+pass the matching cell size to `PriorityFlood`. Install `scikit-image` for fast filling
+of full-size DEMs.
 
 **Key advantage over mask-based baselines:** Priority-Flood models drainage connectivity. A shallow channel between two depressions connects them into one hydrologic unit; a disconnected depression drains independently. This directly mirrors how water actually ponds after rain.
 
@@ -264,13 +276,16 @@ There is no independent in-situ depth measurement. The manual DEM interpretation
 
 ### Depth-Severity Bands
 
-Following Japanese pavement inspection guidelines (MLIT, 2016):
+The band boundaries are taken from the small, medium and large rut-depth grades of Japanese
+pavement inspection (MLIT, 2016). A rut depth is read across a lane cross-section, whereas the
+depth here is measured from a basin floor to its own spill point, so the bands are reporting
+classes at familiar boundaries, not an equivalence between the two measures.
 
-| Band | Range | Label |
-|------|-------|-------|
-| Shallow | 0–20 mm | Green |
-| Moderate | 20–40 mm | Yellow |
-| Severe | ≥ 40 mm | Red |
+| Band | Range | Key in `depth_band_summary` | Colour |
+|------|-------|-----------------------------|--------|
+| Light | 0–20 mm | `shallow` | Green |
+| Moderate | 20–40 mm | `moderate` | Yellow |
+| Severe | ≥ 40 mm | `severe` | Red |
 
 ---
 
@@ -292,25 +307,72 @@ Parking-area-DEM/
 │   │   └── quadratic_fit.py            # Local quadratic-fit residual
 │   ├── dem_utils.py                    # DEM loading/preprocessing
 │   └── metrics.py                      # IoU, comparison runner
+├── segmentation/                       # Stage 3 paved-surface segmentation
+│   ├── checkpoints/pt_lite_bs8_ep80_seed42.pt  # trained Point Transformer Lite
+│   ├── bridge_segment/                 # training / inference code
+│   ├── configs/                        # five-backbone comparison configs
+│   ├── scripts/                        # dataset, training, timing, inference
+│   └── README.md
 ├── dem_contour_tool/                   # Human-in-the-loop DEM inspection tool
 │   ├── dem_contour_tool.html           # Interactive web application
-│   ├── dem_contour_data.js             # Anonymised DEM data (6 sites, ~33 MB)
+│   ├── dem_contour_data.js             # Anonymised display grids (Sites A–C + 2 extra scenes; ~27 MB)
 │   └── README.md
-├── data/                               # DEM source files (text grids)
+├── data/                               # Where to put the released DEMs (see README)
 │   └── README.md
 ├── tests/
-│   └── test_algorithms.py              # Unit tests (17)
+│   ├── test_algorithms.py              # Unit tests for all algorithms
+│   └── test_published_method.py        # Tests for the published method (40 tests in total)
 └── examples/
-    └── demo.ipynb                      # Interactive demo
+    ├── demo.ipynb                      # Interactive demo
+    ├── reproduce_fig11.py              # Reported regions of Fig. 11 from the released DEMs
+    └── reporting_parameter_sweep.py    # Table 18, Figs. 18 and 19
 ```
+
+---
+
+## Data and Reproducing the Paper
+
+The anonymised full-resolution DEMs of Sites A–C (0.01 m GeoTIFF) are attached to the
+[`dem-data-v1` release](https://github.com/xiezhengtao13-sys/Parking-area-DEM/releases/tag/dem-data-v1); see [`data/README.md`](data/README.md). Site D data are not publicly released at this time.
+
+```bash
+python examples/reproduce_fig11.py data               # reported regions of Fig. 11, Sites A–C
+python examples/reporting_parameter_sweep.py data/site_A_dem.tif --out sweep.csv
+```
+
+`reproduce_fig11.py` reports, for the inclusive and selective settings:
+
+| Site | Inclusive (6 mm, 0.40 m) | Selective (15 mm, 0 m) |
+|------|--------------------------|------------------------|
+| A | 16 regions, 20.14 m², 379 L | 10 regions, 8.14 m², 255 L |
+| B | 28 regions, 468.32 m², 16 215 L | 17 regions, 332.56 m², 14 881 L |
+| C | 8 regions, 134.45 m², 3 416 L | 9 regions, 88.63 m², 2 980 L |
+
+`reporting_parameter_sweep.py` re-applies the reporting layer over a grid of h_min and
+r_merge (Fig. 18), the five configurations of Table 18, and a rising depth threshold on the
+inclusive result (Fig. 19). Area IoU is computed when an expert reference mask is supplied
+with `--reference`; the reference masks are not part of the release.
+
+---
+
+## Paved-Surface Segmentation (Stage 3)
+
+The `segmentation/` directory contains the trained Point Transformer Lite checkpoint used in the paper,
+the training code, and the configurations of the five-backbone comparison (PT Lite bs8 and bs16,
+PointNeXt Lite, EdgeConv, PointNet Wide; Tables 9 and 10). The segmenter separates paved parking surface
+from the rest of the dense SfM cloud before the parking area is outlined at Gate 1. See
+[`segmentation/README.md`](segmentation/README.md) for the checkpoint details, the expected data format
+and the training and inference commands. The raw point clouds are not released; the anonymised DEMs of
+the [`dem-data-v1` release](https://github.com/xiezhengtao13-sys/Parking-area-DEM/releases/tag/dem-data-v1) are sufficient to reproduce the ponding outputs.
 
 ---
 
 ## DEM Contour Tool — Human-in-the-Loop Reference
 
-The `dem_contour_tool/` directory contains a self-contained interactive web application
-for manual DEM inspection and depression delineation. It was used to produce the
-human-in-the-loop (HITL) reference masks against which all algorithms are benchmarked.
+The `dem_contour_tool/` directory contains a self-contained interactive web application that
+demonstrates the level-set selection used to delineate the expert reference in the paper. It is a
+simplified demonstration version: it runs on resampled display grids and does not implement every
+rule of the full-resolution reference workflow.
 
 **To use:**
 
@@ -320,20 +382,21 @@ python3 -m http.server 8765
 # Open http://localhost:8765/dem_contour_tool.html
 ```
 
-The tool loads six anonymised DEM sites (site_a through site_f) with real
-UAV-photogrammetry-derived elevation data at 0.01 m resolution. The analyst
-visually identifies closed depressions on a colour-mapped DEM, draws contours,
-and exports per-depression area, volume, and depth statistics.
+The tool loads anonymised display grids of Sites A–C and two additional scenes, resampled from
+the 0.01 m DEMs to about 1,200 pixels on the long side (each pixel keeps the count of 0.01 m
+cells it covers, so areas are reported in original cells). The analyst clicks a seed cell inside
+a depression and sets a water level; the tool returns the 4-connected region below that level
+and reports its area, volume and depth statistics.
 
 **Features:**
 - Interactive DEM display with 6-colour elevation palette
-- Contour drawing and editing tools
+- Seed-and-level region selection (4-connected sub-level region)
 - Three depth-severity standards: USA 13/25 mm, Japan 20/40 mm, PAVER/PCI
 - Per-depression CSV export with area, volume, max depth, severity bands
 - Works offline — all data is embedded in `dem_contour_data.js`
 
-The six DEM sites are anonymised (original site identifiers replaced with
-site_a–site_f). See `dem_contour_tool/README.md` for site statistics.
+The sites are anonymised (original site identifiers replaced with generic labels; letters A–C
+follow the paper). See `dem_contour_tool/README.md` for site statistics.
 
 ---
 

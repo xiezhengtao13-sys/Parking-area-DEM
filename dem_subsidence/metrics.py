@@ -208,8 +208,8 @@ def compare_all_methods(
     """Run all algorithms and compare against a reference mask.
 
     This is the main entry point for benchmarking. It evaluates:
-    1. Priority-Flood water-filling (storm scenario)
-    2. Priority-Flood water-filling (light scenario)
+    1. Priority-Flood depression filling (inclusive: h_min 6 mm, r_merge 0.40 m)
+    2. Priority-Flood depression filling (selective: h_min 15 mm, r_merge 0)
     3. Local Hampel-MAD residual detector
     4. Black top-hat morphological detector (r = 1.0 m)
     5. Black top-hat morphological detector (r = 0.5 m, sensitivity)
@@ -247,8 +247,8 @@ def compare_all_methods(
 
     # Priority-Flood (proposed method)
     pf_kw = priority_flood_kwargs or {}
-    pf = PriorityFlood(cell_x=cell_x, cell_y=cell_y)
-    for scenario in ("storm", "light"):
+    pf = PriorityFlood(cell_x=cell_x, cell_y=cell_y, **pf_kw)
+    for scenario in ("inclusive", "selective"):
         r = pf.run(dem, valid_mask, scenario=scenario)
         results.append(_compute_comparison(
             f"priority_flood_{scenario}",
