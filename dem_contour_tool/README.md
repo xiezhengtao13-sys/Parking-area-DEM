@@ -1,8 +1,9 @@
 # DEM Contour Tool — Human-in-the-Loop DEM Inspection
 
-Interactive web application for manual DEM depression delineation. This tool
-was used to produce the human-in-the-loop (HITL) reference masks against which
-all automated algorithms are benchmarked.
+Interactive demonstration of the level-set selection used to delineate the
+human-in-the-loop (HITL) expert reference in the paper. This is a simplified
+demonstration version: it runs on resampled display grids and does not
+implement every rule of the full-resolution reference workflow.
 
 ## Quick Start
 
@@ -39,18 +40,21 @@ acquisition metadata are included.
    high elevations are beige.
 3. Choose a depth-severity standard (USA 13/25 mm, Japan 20/40 mm, or
    PAVER/PCI).
-4. Draw closed contours around visible depressions using the drawing tools.
-5. Each contour is automatically coloured by depth band and summarised.
+4. Click a seed cell inside a depression and set the water level. The tool
+   returns the 4-connected region of cells below that level containing the
+   seed; a region that reaches the border of the image is rejected.
+5. Each selected region is coloured by depth band and summarised.
 6. Export results as CSV (area, volume, max depth, depth-band breakdown
-   per contour).
+   per region).
 
 ## Workflow Role
 
 In the paper, the HITL manual interpretation serves as an **expert reference
-baseline** — not as field-verified ground truth. The analyst identifies
-depressions visually on the DEM and exports per-depression statistics. The
-automated algorithms (Priority-Flood, Hampel-MAD, Black Top-Hat, Quadratic
-Fit) are then evaluated against the manual masks using area-weighted IoU.
+baseline** — not as field-verified ground truth. The analyst selects each
+depression by a seed cell and a water level on the DEM, and the automated
+algorithms (Priority-Flood, Hampel-MAD, Black Top-Hat, Quadratic Fit) are
+evaluated against the resulting masks using area-weighted IoU. The reference
+in the paper was delineated on the full-resolution DEMs.
 
 ## No External Dependencies
 

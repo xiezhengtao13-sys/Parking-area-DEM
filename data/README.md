@@ -16,7 +16,7 @@ Download them into this folder and run
 python examples/reproduce_fig11.py data
 ```
 
-to reproduce the reported regions of Fig. 11.
+to reproduce the reported regions of Fig. 11. Site D data are not publicly released at this time.
 SHA-256 checksums are listed in the release notes.
 
 To load a DEM in Python:
